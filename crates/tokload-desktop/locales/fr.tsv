@@ -1,0 +1,481 @@
+# key	translation (keys are Russian source strings; see i18n.rs)
+unit.B	o
+unit.KB	Ko
+unit.MB	Mo
+unit.GB	Go
+unit.TB	To
+unit.per_sec	/s
+just_now	à l'instant
+ago	il y a {time}
+no_date	—
+unit.video.one	vidéo
+unit.video.few	vidéos
+unit.video.many	vidéos
+unit.file.one	fichier
+unit.file.few	fichiers
+unit.file.many	fichiers
+unit.subscription.one	abonnement
+unit.subscription.few	abonnements
+unit.subscription.many	abonnements
+unit.stream.one	flux
+unit.stream.few	flux
+unit.stream.many	flux
+unit.job.one	tâche
+unit.job.few	tâches
+unit.job.many	tâches
+unit.entry.one	entrée
+unit.entry.few	entrées
+unit.entry.many	entrées
+unit.minute.one	minute
+unit.minute.few	minutes
+unit.minute.many	minutes
+unit.hour.one	heure
+unit.hour.few	heures
+unit.hour.many	heures
+unit.day.one	jour
+unit.day.few	jours
+unit.day.many	jours
+unit.attempt.one	tentative
+unit.attempt.few	tentatives
+unit.attempt.many	tentatives
+Все	Tous
+Готовые	Terminés
+В работе	En cours
+Ошибки	Erreurs
+Избранное	Favoris
+Ожидают	En attente
+Фото	Photos
+Сначала новые	Plus récents
+Сначала старые	Plus anciens
+Недавно скачанные	Récemment téléchargés
+Самые большие	Plus volumineux
+Импорт завершён: подписок +{}, видео +{}	Import terminé : abonnements +{}, vidéos +{}
+Ошибка импорта	Erreur d'import
+Вход выполнен	Connexion réussie
+Сессия TikTok активна	La session TikTok est active
+Сессия TikTok истекла. Войдите в аккаунт снова.	Votre session TikTok a expiré. Reconnectez-vous.
+Подписка {} добавлена — начинаю загрузку	Abonnement {} ajouté — téléchargement lancé
+{} уже есть в подписках	{} est déjà dans les abonnements
+Нет закреплённых подписок для обновления	Aucun abonnement épinglé à actualiser
+Нет подписок для обновления	Aucun abonnement à actualiser
+Обновляю {}…	Actualisation de {}…
+Очередь приостановлена	File en pause
+Очередь продолжает работу	File reprise
+Выберите базу или экспорт 4K Tokkit	Choisissez une base ou un export 4K Tokkit
+Все файлы	Tous les fichiers
+Настройки сохранены	Paramètres enregistrés
+Не удалось сохранить настройки	Impossible d'enregistrer les paramètres
+Не удалось сменить тему	Impossible de changer le thème
+Сохранить файл	Enregistrer le fichier
+{} подписок, {} видео	{} abonnements, {} vidéos
+Укажите имя аккаунта TikTok (например, @username).	Saisissez un nom d'utilisateur TikTok (par ex. @username).
+Коллекция добавлена — начинаю загрузку	Collection ajoutée — téléchargement lancé
+Обновляю коллекцию	Actualisation de la collection
+Подписка и её файлы удалены	Abonnement et fichiers supprimés
+Подписка удалена, файлы остались на диске	Abonnement supprimé, fichiers conservés
+Видео и файл удалены	Vidéo et fichier supprimés
+Видео удалено из библиотеки, файл остался	Vidéo retirée de la bibliothèque, fichier conservé
+История очереди очищена: {}	Historique de la file effacé : {}
+Файл передан на анализ — проверьте схему перед импортом	Fichier prêt pour l'analyse — vérifiez le schéma avant l'import
+БИБЛИОТЕКА	BIBLIOTHÈQUE
+Обзор	Vue d'ensemble
+Подписки	Abonnements
+Библиотека	Bibliothèque
+Очередь	File d'attente
+Аккаунт	Compte
+ДАННЫЕ	DONNÉES
+Импорт	Importer
+Настройки	Paramètres
+Пауза	Pause
+Идёт загрузка	Téléchargement
+Всё сохранено	Tout est enregistré
+Светлая тема	Thème clair
+Тёмная тема	Thème sombre
+Экспорт подписок JSON	Exporter les abonnements en JSON
+Экспорт подписок CSV	Exporter les abonnements en CSV
+Экспорт библиотеки CSV	Exporter la bibliothèque en CSV
+Резервная копия	Sauvegarde
+Новая подписка	Nouvel abonnement
+Закрыть	Fermer
+https://tiktok.com/@…  ·  @ник  ·  #хэштег	https://tiktok.com/@…  ·  @pseudo  ·  #hashtag
+Не удалось распознать	Non reconnu
+Проверьте ссылку или введите @ник / #хэштег	Vérifiez le lien ou saisissez @pseudo / #hashtag
+Скачивать без пауз	Télécharger sans pauses
+Закрепить и обновлять	Épingler et actualiser
+Добавить и скачать	Ajouter et télécharger
+Отмена	Annuler
+Хэштег	Hashtag
+Звук	Son
+Видео	Vidéo
+Подборка	Collection
+Понравившиеся	Aimés
+Тренды	Tendances
+Удалить	Supprimer
+Удалить также папку с видео этой подписки	Supprimer aussi le dossier vidéo de cet abonnement
+Удалить сам файл с диска	Supprimer le fichier du disque
+В избранном	Dans les favoris
+В очереди	En file
+Скачивается	En cours
+Файл не найден на диске	Fichier introuvable sur le disque
+Без описания	Aucune description
+Открыть в TikTok	Ouvrir dans TikTok
+{} просмотров	{} vues
+{} лайков	{} J'aime
+{} комментариев	{} commentaires
+Статус	Statut
+Размер	Taille
+Разрешение	Résolution
+Длительность	Durée
+Скачано	Téléchargé
+Водяной знак	Filigrane
+Удалён	Supprimé
+Есть	Présent
+Отсутствует	Absent
+Файл	Fichier
+Ожидает свободного потока	En attente d'un créneau
+· {} из {}	· {} sur {}
+Копировать описание	Copier la description
+Показать в папке	Afficher dans le dossier
+Открыть видео	Ouvrir la vidéo
+Скачать заново	Télécharger à nouveau
+Повторить загрузку	Relancer le téléchargement
+Скачать сейчас	Télécharger maintenant
+Загрузка идёт…	Téléchargement en cours…
+Убрать из избранного	Retirer des favoris
+В избранное	Ajouter aux favoris
+Убрать водяной знак	Supprimer le filigrane
+Обработка через FFmpeg (delogo). Оригинал сохранится рядом с очищенной копией.	Traitée avec FFmpeg (delogo). L'original reste à côté de la copie nettoyée.
+Не удалось открыть видео	Impossible d'ouvrir la vidéo
+Не удалось открыть папку	Impossible d'ouvrir le dossier
+Видео поставлено в очередь	Vidéo en file
+Это видео уже обработано или ещё не скачано	Cette vidéo est déjà traitée ou pas encore téléchargée
+Удаление водяного знака поставлено в очередь (нужен FFmpeg)	Suppression du filigrane en file (FFmpeg requis)
+Описание скопировано в буфер обмена	Description copiée dans le presse-papiers
+Удалить видео из библиотеки?	Retirer la vidéo de la bibliothèque ?
+Запись «{}» будет удалена. Файл на диске можно оставить или удалить вместе с записью.	« {} » sera supprimée. Le fichier sur le disque peut être conservé ou supprimé.
+Готово	Terminé
+Скачивается · {}%	Téléchargement · {}%
+Ожидает загрузки	En attente de téléchargement
+Ошибка	Erreur
+Пропущено	Ignoré
+{} млрд	{} Md
+{} млн	{} M
+{} тыс.	{} k
+Понравившиеся и сохранённые видео вашего аккаунта.	Vidéos aimés et enregistrés de votre compte.
+Войдите в TikTok, чтобы скачивать понравившиеся и сохранённые видео.	Connectez-vous à TikTok pour télécharger les vidéos aimées et enregistrées.
+Аккаунт TikTok	Compte TikTok
+Вход в TikTok	Se connecter à TikTok
+Введите имя аккаунта и войдите в открывшемся окне браузера. Пароль вводится только на сайте TikTok.	Entrez votre nom d'utilisateur et connectez-vous dans la fenêtre du navigateur qui s'ouvre. Le mot de passe n'est saisi que sur TikTok.
+Имя аккаунта	Nom d'utilisateur
+Не найден Chrome, Chromium, Microsoft Edge или Brave. Установите один из браузеров или укажите cookies.txt в настройках.	Chrome, Chromium, Microsoft Edge ou Brave est introuvable. Installez l'un de ces navigateurs ou définissez cookies.txt dans les paramètres.
+Окно входа открыто в браузере. Войдите в аккаунт — окно закроется автоматически.	La fenêtre de connexion est ouverte dans votre navigateur. Connectez-vous — elle se fermera automatiquement.
+Войти в TikTok	Se connecter à TikTok
+Сессия активна	Session active
+Сессия истекла	Session expirée
+Аккаунт подключён	Compte connecté
+Вход: {}	Connexion : {}
+Выйти	Se déconnecter
+Выйти из аккаунта TikTok?	Se déconnecter de TikTok ?
+Сохранённые cookies будут удалены с этого компьютера. Скачанные видео и подписки останутся.	Les cookies enregistrés seront supprimés de cet ordinateur. Les vidéos et abonnements restent.
+Проверяю…	Vérification…
+Проверить сессию	Vérifier la session
+Видео аккаунта	Vidéos du compte
+Видео, которые вы лайкнули в TikTok.	Vidéos que vous avez aimées sur TikTok.
+Сохранённые	Enregistrés
+Видео, которые вы сохранили в TikTok.	Vidéos que vous avez enregistrées sur TikTok.
+{} видео	{} vidéos
+Готово {}	Terminés : {}
+Обновить	Actualiser
+Скачать	Télécharger
+Личный архив TikTok — без ограничений и лишних движений.	Votre archive TikTok personnelle.
+Продолжить	Reprendre
+Обновить всё	Tout actualiser
+Недавние видео	Vidéos récentes
+Вся библиотека	Ouvrir la bibliothèque
+В библиотеке пока нет видео. Добавьте подписку или импортируйте базу 4K Tokkit.	Aucune vidéo dans la bibliothèque. Ajoutez un abonnement ou importez une base 4K Tokkit.
+Ссылка, @ник или #хэштег	Lien, @pseudo ou #hashtag
+Вставьте ссылку, @ник или #хэштег	Collez un lien, @pseudo ou #hashtag
+{} закреплено	{} épinglé
+{} готово · {} в работе	{} terminés · {} en cours
+В библиотеке	Dans la bibliothèque
+{} · {} ждут	{} · {} en attente
+Очередь свободна	File d'attente vide
+На диске	Sur le disque
+Выкл	Désactivé
+Закреплённые	Épinglés
+Проверка: {}	Vérifié : {}
+Автообновление	Mise à jour auto
+Очередь на паузе	File en pause
+Сейчас в работе	En cours
+Открыть очередь	Ouvrir la file
+Новые загрузки не начнутся, пока вы не снимете паузу.	Les nouveaux téléchargements ne démarreront qu'après la reprise.
+Весь TikTok —\nв вашей библиотеке.	Tout TikTok —\ndans votre bibliothèque.
+Скачивайте видео аккаунтов, хэштегов и звуков в лучшем качестве.	Téléchargez des vidéos de comptes, hashtags et sons en meilleure qualité.
+Уже пользуетесь 4K Tokkit?	Vous utilisez déjà 4K Tokkit ?
+Импортировать базу →	Importer une base →
+Без водяных знаков	Sans filigrane
+Подписка	Abonnement
+Обновление · {}	Actualisation · {}
+синхронизация ленты	synchronisation du flux
+Загрузка видео	Téléchargement vidéo
+Удаление водяного знака	Suppression du filigrane
+Импорт из 4K Tokkit	Importer depuis 4K Tokkit
+Подписки и готовые файлы из 4K Tokkit.	Abonnements et fichiers existants de 4K Tokkit.
+Выбрать файл…	Choisir un fichier…
+файл	fichier
+Анализирую файл…	Analyse du fichier…
+Файл выбран	Fichier sélectionné
+Другой файл	Choisir un autre fichier
+Читаю таблицы и сопоставляю колонки…	Lecture des tables et correspondance des colonnes…
+tokkit.sqlite, JSON или CSV. Файл можно перетащить в окно.	tokkit.sqlite, JSON ou CSV. Vous pouvez déposer le fichier ici.
+Не удалось проанализировать файл	Impossible d'analyser le fichier
+Импорт не выполнен	Échec de l'import
+Импорт завершён	Import terminé
+с	s
+К подпискам	Voir les abonnements
+Добавлено подписок	Abonnements ajoutés
+Видео добавлено	Vidéos ajoutées
+Файлов привязано	Fichiers liés
+Файлов перенесено	Fichiers déplacés
+Подписок обновлено: {} · файлов с ошибкой: {}	Abonnements actualisés : {} · erreurs de fichiers : {}
+Пропущено: {} подписок, {} медиа.	Ignorés : {} abonnements, {} médias.
+Предупреждения	Avertissements
+Импортировать ещё файл	Importer un autre fichier
+Открыть папку загрузок	Ouvrir le dossier de téléchargement
+Параметры импорта	Options d'import
+Импортировать подписки	Importer les abonnements
+Добавить или обновить подписки из файла	Ajouter ou actualiser les abonnements du fichier
+Импортировать медиа	Importer les médias
+Перенести строки видео из таблицы медиа (если она распознана)	Transférer les vidéos de la table médias 4K Tokkit
+Для экспорта подписок недоступно — видео подтянутся при обновлении	Indisponible pour les exports d'abonnements
+Связать уже скачанные файлы	Lier les fichiers existants
+Найти видео 4K Tokkit в папке и привязать к библиотеке	Retrouver les vidéos 4K Tokkit dans le dossier et les lier à la bibliothèque
+Переместить и переименовать файлы	Déplacer et renommer les fichiers
+Перенести видео в папку TikLoad и назвать по стандарту приложения	Transférer les vidéos dans le dossier TikLoad et les renommer selon les normes TikLoad
+Обновить подписки после импорта	Actualiser les abonnements après l'import
+Поставить импортированные подписки в очередь синхронизации	Mettre les abonnements importés en file de synchronisation
+Папка с файлами 4K Tokkit	Dossier des fichiers 4K Tokkit
+не выбрана	non sélectionné
+Изменить…	Modifier…
+Папка назначения	Dossier de destination
+Импортирую…	Importation…
+Импортировать	Importer
+Поддерживаемые источники	Sources prises en charge
+База 4K Tokkit: подписки, медиа и папка с готовыми файлами.	Base 4K Tokkit : abonnements, médias et dossier des fichiers existants.
+Экспорт подписок .json	Export d'abonnements .json
+Новый формат 4K Tokkit и собственный экспорт TikLoad.	Nouveau format 4K Tokkit et exports TikLoad.
+Экспорт подписок .csv	Export d'abonnements .csv
+Старый табличный формат 4K Tokkit и TikLoad.	Ancien format tabulaire de 4K Tokkit et TikLoad.
+Резервная копия TikLoad .sqlite	Sauvegarde TikLoad .sqlite
+Полный снимок базы: подписки, библиотека, настройки.	Instantané complet : abonnements, bibliothèque, paramètres.
+История импорта	Historique des imports
+Импортов ещё не было. После первого переноса здесь появится сводка: сколько подписок, видео и файлов добавлено.	Aucun import pour l'instant. Un résumé apparaîtra ici après le premier import.
+Что найдено	Éléments trouvés
+Готово к импорту	Prêt à importer
+Нужна проверка	Vérification requise
+Подписок найдено	Abonnements trouvés
+Медиа найдено	Médias trouvés
+Таблиц в базе	Tables dans la base
+Размер файла	Taille du fichier
+Распознанная схема	Schéma détecté
+сопоставление полей	correspondance des champs
+таблицы и сопоставление колонок	tables et correspondance des colonnes
+Экспорт будет разобран построчно: каждая запись — ссылка или объект подписки.	L'export est analysé ligne par ligne : chaque entrée est un lien ou un objet d'abonnement.
+Файлы для привязки ищутся в папке: {}	Fichiers recherchés dans : {}
+Папку с готовыми файлами можно указать в параметрах импорта.	Vous pouvez choisir le dossier des fichiers dans les options d'import.
+Файлы для привязки по умолчанию ищутся здесь: {}	Fichiers recherchés ici par défaut : {}
+Медиа	Médias
+Служебная	Interne
+Данные	Données
+Другая	Autre
+{} строк	{} lignes
+Ожидает	En attente
+Сохранённые видео и фото.	Vidéos et photos enregistrées.
+Экспорт CSV	Exporter en CSV
+Открыть папку	Ouvrir le dossier
+Поиск по описанию, автору, тегу…	Rechercher par description, auteur, tag…
+Сортировка: {}	Trier : {}
+Библиотека пока пуста	La bibliothèque est vide
+Добавьте подписку — видео появятся здесь.	Ajoutez un abonnement — les vidéos apparaîtront ici.
+Добавить подписку	Ajouter un abonnement
+Ничего не найдено	Aucun résultat
+Попробуйте изменить запрос или сбросить фильтры.	Essayez une autre recherche ou réinitialisez les filtres.
+Сбросить фильтры	Réinitialiser les filtres
+Показано {} из {}	{} sur {} affichés
+Активные и завершённые задания.	Tâches actives et terminées.
+Очистить завершённые	Effacer les terminées
+Очистить историю очереди?	Effacer l'historique de la file ?
+Завершённые, отменённые и неудавшиеся задания будут убраны из списка. Скачанные видео и подписки останутся на месте.	Les tâches terminées, annulées et échouées seront retirées de la liste. Les vidéos et abonnements restent.
+Очистить	Effacer
+Выполняется	En cours
+Завершено	Terminées
+Активные · {}	Actives · {}
+Все · {}	Toutes · {}
+Завершённых заданий пока нет	Aucune tâche terminée pour l'instant
+Здесь появится история загрузок.	L'historique des téléchargements apparaîtra ici.
+Очередь пуста	La file est vide
+Добавьте подписку, чтобы начать загрузку.	Ajoutez un abonnement pour commencer les téléchargements.
+Задание отменено	Tâche annulée
+Задание уже выполняется — отменить его нельзя	La tâche est déjà en cours et ne peut pas être annulée
+Задание возвращено в очередь	Tâche remise en file
+Отменено	Annulée
+ждёт поток	en attente de créneau
+собираю список видео…	collecte de la liste des vidéos…
+Неизвестная ошибка	Erreur inconnue
+Отменить задание	Annuler la tâche
+Повторить задание	Relancer la tâche
+Показать файл в папке	Afficher le fichier dans le dossier
+Подробнее о видео	Détails de la vidéo
+Загрузки, язык, сеть и инструменты.	Téléchargements, langue, réseau et outils.
+Есть несохранённые изменения	Modifications non enregistrées
+Сохранить	Enregistrer
+Сохранить настройки	Enregistrer les paramètres
+Сбросить изменения	Annuler les modifications
+Язык и тема	Langue et thème
+Светлая	Clair
+Тёмная	Sombre
+Папка загрузок	Dossier de téléchargement
+Выберите папку для загрузок	Choisir le dossier de téléchargement
+Загрузки	Téléchargements
+Качество видео	Qualité vidéo
+Одновременно скачиваемых видео	Vidéos téléchargées simultanément
+Повторных попыток при ошибке	Nouvelles tentatives en cas d'erreur
+Размер пакета	Taille du lot
+Сохранять обложки	Enregistrer les couvertures
+Сохранять описания и субтитры	Enregistrer descriptions et sous-titres
+Оставлять info.json	Conserver info.json
+Пропускать уже скачанные файлы	Ignorer les fichiers déjà téléchargés
+Убирать водяной знак сразу	Supprimer automatiquement le filigrane
+Период проверки	Intervalle de vérification
+{} ч	{} h
+Сеть и доступ	Réseau et accès
+Прокси (необязательно)	Proxy (facultatif)
+Не использовать	Ne pas utiliser
+Cookies из браузера	Cookies du navigateur
+Файл cookies.txt	Fichier cookies.txt
+Выбрать…	Choisir…
+Очистить файл cookies	Effacer le fichier cookies
+Инструменты	Outils
+Устанавливаю…	Installation…
+Установить / обновить	Installer / mettre à jour
+yt-dlp установлен: {}	yt-dlp installé : {}
+Проверить снова	Vérifier à nouveau
+FFmpeg найден	FFmpeg trouvé
+FFmpeg не найден	FFmpeg introuvable
+Путь к yt-dlp	Chemin de yt-dlp
+Путь к ffmpeg	Chemin de ffmpeg
+Подписки JSON	Abonnements JSON
+Подписки CSV	Abonnements CSV
+Библиотека CSV	Bibliothèque CSV
+Данные: {}	Données : {}
+не найден	introuvable
+Ваши подписки и коллекции.	Vos abonnements et collections.
+Обновить все	Tout actualiser
+Поиск по названию или @имени…	Rechercher par nom ou @pseudo…
+Аккаунты	Comptes
+Хэштеги	Hashtags
+Звуки	Sons
+Подборки	Collections
+Пока нет подписок	Aucun abonnement
+Добавьте аккаунт, хэштег, звук или ссылку на видео.	Ajoutez un compte, un hashtag, un son ou un lien vidéo.
+Подписки не найдены	Aucun abonnement trouvé
+Измените поисковый запрос или выберите другой тип.	Modifiez la recherche ou choisissez un autre type.
+Все подписки	Tous les abonnements
+Закреплена	Épinglé
+Копировать ссылку	Copier le lien
+Ссылка скопирована	Lien copié
+В работе {}	En cours {}
+Ожидает {}	En attente {}
+Ошибки {}	Erreurs {}
+Проверено: {}	Vérifié : {}
+Удалить подписку	Supprimer l'abonnement
+Удалить подписку?	Supprimer l'abonnement ?
+Подписка {} и её записи в библиотеке будут удалены. Скачанные файлы останутся на диске.	L'abonnement {} et ses entrées de bibliothèque seront supprimés. Les fichiers restent sur le disque.
+Открепить	Désépingler
+Закрепить и обновлять автоматически	Épingler et actualiser automatiquement
+Подписка закреплена	Abonnement épinglé
+Подписка откреплена	Abonnement désépinglé
+Открыть папку подписки	Ouvrir le dossier de l'abonnement
+Ошибка обновления: {}	Erreur d'actualisation : {}
+Ожидают загрузки: {}	En attente de téléchargement : {}
+Видео ещё не загружены	Aucune vidéo téléchargée
+Готово {} · ошибок {}	Terminés {} · erreurs {}
+Все видео сохранены	Toutes les vidéos sont enregistrées
+{} из {}	{} sur {}
+Скачать ещё {}	Télécharger {} de plus
+В очередь добавлено: {}	Ajoutés à la file : {}
+Скачать всё	Tout télécharger
+Загружаю оставшиеся видео: {}	Téléchargement des vidéos restantes : {}
+Загружаю всё доступное	Téléchargement de tout ce qui est disponible
+Без пауз	Sans pauses
+Подписка будет скачиваться без пауз	L'abonnement sera téléchargé sans pauses
+Включены паузы после каждого пакета видео	Les pauses après chaque lot sont activées
+Папка: {}	Dossier : {}
+Готовые · {}	Terminés · {}
+Ожидают · {}	En attente · {}
+Ошибки · {}	Erreurs · {}
+Поиск в подписке…	Rechercher dans l'abonnement…
+Нажмите «Обновить», чтобы загрузить видео.	Appuyez sur Actualiser pour télécharger les vidéos.
+Обновить сейчас	Actualiser maintenant
+В этой подборке ничего нет	Rien dans cette collection
+Нет видео по выбранному фильтру.	Aucune vidéo ne correspond à ce filtre.
+Сбросить фильтр	Réinitialiser le filtre
+Показаны последние 500 из {}	Affichage des 500 derniers sur {}
+в работе {}	en cours {}
+готово {}	terminés {}
+Загрузка · {}	Téléchargement · {}
+Пауза · {}	En pause · {}
+Ошибка обновления	Erreur d'actualisation
+Загружается · {}	Téléchargement · {}
+Автообновление включено	Mise à jour auto activée
+ещё не обновлялось	pas encore actualisé
+Уменьшить	Diminuer
+Увеличить	Augmenter
+База 4K Tokkit (SQLite)	Base 4K Tokkit (SQLite)
+Экспорт подписок 4K Tokkit (JSON)	Export d'abonnements 4K Tokkit (JSON)
+Экспорт подписок 4K Tokkit (CSV)	Export d'abonnements 4K Tokkit (CSV)
+Подписки TikLoad (JSON)	Abonnements TikLoad (JSON)
+Резервная копия TikLoad (SQLite)	Sauvegarde TikLoad (SQLite)
+Неизвестный формат	Format inconnu
+Обновление подписки	Actualisation d'abonnement
+Загрузка	Téléchargement
+Обновление метаданных	Actualisation des métadonnées
+Максимальное	Maximale
+1080p	1080p
+720p	720p
+480p	480p
+360p	360p
+Выключено	Désactivé
+Только закреплённые	Épinglés uniquement
+Ещё {} таблиц с распознанными полями…	{} autres tables avec des champs reconnus…
+Ещё {} служебных таблиц не затрагиваются импортом.	{} autres tables internes ne sont pas modifiées par l'import.
+перенесено {}	déplacés {}
++{} подписок · +{} видео · {} файлов	+{} abonnements · +{} vidéos · {} fichiers
+Нет активных заданий	Aucune tâche active
+Завершённые задания — во вкладке «Все».	Les tâches terminées sont dans l'onglet « Toutes ».
+Ваш личный архив TikTok — просто и без ограничений.	Votre archive TikTok personnelle.
+Формат файла не распознан. Ожидается SQLite база 4K Tokkit, JSON или CSV экспорт подписок.	Format de fichier non reconnu. Une base SQLite 4K Tokkit, un export JSON ou CSV d'abonnements est attendu.
+Схема 4K Tokkit определяется автоматически: таблица подписок и таблица медиа находятся по именам таблиц и названиям колонок. Исходные строки сохраняются в legacyRaw.	Le schéma 4K Tokkit est détecté automatiquement : les tables d'abonnements et de médias sont trouvées par leurs noms de tables et de colonnes. Les lignes d'origine sont conservées dans legacyRaw.
+В файле не найдена таблица подписок. Импорт подписок невозможен, но файлы из папки рядом с базой всё ещё можно проиндексировать вручную через CLI.	Aucune table d'abonnements n'a été trouvée dans le fichier. L'import des abonnements est impossible, mais les fichiers du dossier voisin de la base peuvent toujours être indexés manuellement via la CLI.
+Таблица медиа не распознана — TikLoad импортирует подписки и проиндексирует уже скачанные файлы из папки базы (если включено связывание файлов).	La table des médias n'a pas été reconnue — TikLoad importera les abonnements et indexera les fichiers existants du dossier de la base (si la liaison des fichiers est activée).
+Экспорт не содержит подписок.	L'export ne contient aucun abonnement.
+Экспорт 4K Tokkit читается в гибком режиме: ключи подписок (type, name, url, folderName, настройки) сопоставляются автоматически.	L'export 4K Tokkit est lu en mode flexible : les clés d'abonnement (type, name, url, folderName, paramètres) sont associées automatiquement.
+CSV без заголовков: первая колонка будет обработана как ссылка/имя подписки.	CSV sans en-têtes : la première colonne sera traitée comme un lien ou un nom d'abonnement.
+В заголовках CSV не найдены привычные колонки (type, name, url). Импорт попробует разобрать каждую строку как ссылку/имя.	Les colonnes habituelles (type, name, url) sont absentes des en-têtes CSV. L'import essaiera d'analyser chaque ligne comme un lien ou un nom.
+Открываю окно входа TikTok в браузере…	Ouverture de la fenêtre de connexion TikTok dans votre navigateur…
+Вы вышли из аккаунта TikTok	Vous êtes déconnecté de TikTok
+yt-dlp не найден — скачиваю официальную сборку…	yt-dlp introuvable — téléchargement de la version officielle…
+yt-dlp установлен и готов к работе	yt-dlp est installé et prêt
+Не найден Chrome, Chromium, Microsoft Edge или Brave. Установите один из этих браузеров или укажите cookies.txt в настройках.	Chrome, Chromium, Microsoft Edge ou Brave est introuvable. Installez l'un de ces navigateurs ou définissez cookies.txt dans les paramètres.
+Не удалось открыть страницу входа TikTok	Impossible d'ouvrir la page de connexion TikTok
+Окно входа было закрыто до завершения входа. Откройте его снова и войдите в аккаунт.	La fenêtre de connexion a été fermée avant la fin de la connexion. Rouvrez-la et connectez-vous.
+Не удалось получить cookies входа. Попробуйте ещё раз.	Impossible de récupérer les cookies de connexion. Veuillez réessayer.
+Вход отменён	Connexion annulée
+Укажите корректное имя аккаунта TikTok (например, @username).	Saisissez un nom d'utilisateur TikTok valide (par ex. @username).
+Войдите в аккаунт TikTok.	Connectez-vous à votre compte TikTok.
+Вход выполнен, но не удалось найти профиль @{}. Проверьте правильность ника и попробуйте снова.	Connexion réussie, mais le profil @{} est introuvable. Vérifiez le nom d'utilisateur et réessayez.
+Выбранная база — это текущая база TikLoad. Для переноса используйте резервную копию или экспорт подписок.	La base sélectionnée est la base actuelle de TikLoad. Utilisez une sauvegarde ou un export d'abonnements pour migrer.
+Дополнительные таблицы с распознанными полями: {}	Autres tables avec champs reconnus : {}
+Служебные таблицы не затрагиваются импортом: {}	Tables internes non modifiées par l'import : {}
+Установить недостающие	Installer les manquants
+FFmpeg установлен: {}	FFmpeg installé : {}

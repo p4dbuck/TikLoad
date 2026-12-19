@@ -1,0 +1,33 @@
+[package]
+name = "tokload-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "TikLoad native desktop application"
+default-run = "tikload"
+
+[[bin]]
+name = "tikload"
+path = "src/main.rs"
+
+[dependencies]
+tokload-core = { path = "../tokload-core" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+chrono.workspace = true
+futures-util.workspace = true
+eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "accesskit", "clipboard", "default_fonts", "links", "wayland", "x11"] }
+egui-phosphor = { version = "0.15.0", default-features = false, features = ["regular", "fill"] }
+rfd = "0.18"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+open = "5.4"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }
+parking_lot = "0.12"
+
+[build-dependencies]
