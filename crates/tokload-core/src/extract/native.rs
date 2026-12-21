@@ -9,7 +9,9 @@
 use super::trim_title;
 use crate::models::*;
 use anyhow::{Context, Result, anyhow, bail};
-use reqwest::header::{ACCEPT, COOKIE, HeaderMap, HeaderValue, REFERER, USER_AGENT};
+use reqwest::header::{
+    ACCEPT, ACCEPT_LANGUAGE, COOKIE, HeaderMap, HeaderValue, REFERER, USER_AGENT,
+};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -61,14 +63,18 @@ impl NativeClient {
             ACCEPT,
             HeaderValue::from_static("application/json, text/plain, */*"),
         );
+        h.insert(ACCEPT_LANGUAGE, HeaderValue::from_static("en-US,en;q=0.9"));
         h.insert(
             REFERER,
             HeaderValue::from_str(referer)
                 .unwrap_or(HeaderValue::from_static("https://www.tiktok.com/")),
         );
+        h.insert("sec-fetch-dest", HeaderValue::from_static("empty"));
+        h.insert("sec-fetch-mode", HeaderValue::from_static("cors"));
+        h.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
         let cookie_value = match cookie_header.map(str::trim).filter(|c| !c.is_empty()) {
             Some(session) => {
-                if session.contains("ttwid=") {
+                if crate::account::header_cookie_value(session, "ttwid").is_some() {
                     session.to_string()
                 } else {
                     format!("ttwid=1%7C{}; {session}", random_hex(16))
@@ -602,19 +608,34 @@ impl NativeClient {
         let json: Value =
             serde_json::from_str(&text).context("TikTok account info returned non-JSON")?;
         let data = &json["data"];
-        let code = data.get("error_code").and_then(value_as_i64).unwrap_or(0);
+        let code = json
+            .get("error_code")
+            .and_then(value_as_i64)
+            .or_else(|| data.get("error_code").and_then(value_as_i64))
+            .or_else(|| json.get("statusCode").and_then(value_as_i64))
+            .or_else(|| json.get("status_code").and_then(value_as_i64))
+            .unwrap_or(0);
         if code != 0 {
             return Ok(None);
         }
-        // Some web builds nest account fields under `data.user`.
-        let nested = &data["user"];
+        // Web builds have used several shapes: fields directly on `data`,
+        // nested under `data.user`, `data.userInfo`, `data.user_info` or `data.account`.
+        let nested_candidates = [
+            &data["user"],
+            &data["userInfo"],
+            &data["user_info"],
+            &data["account"],
+            &data["profile"],
+        ];
         let pick = |keys: &[&str]| -> Option<String> {
             for key in keys {
                 if let Some(v) = data.get(*key).and_then(value_as_str) {
                     return Some(v);
                 }
-                if let Some(v) = nested.get(*key).and_then(value_as_str) {
-                    return Some(v);
+                for nested in nested_candidates {
+                    if let Some(v) = nested.get(*key).and_then(value_as_str) {
+                        return Some(v);
+                    }
                 }
             }
             None
@@ -695,8 +716,14 @@ impl NativeClient {
         } else {
             "https://www.tiktok.com/api/user/collect/item_list/"
         };
-        let device_id = random_device_id().to_string();
-        let verify_fp = format!("verify_{}", random_hex(7));
+        let device_id = crate::account::header_cookie_value(cookie_header, "tt_device_id")
+            .or_else(|| crate::account::header_cookie_value(cookie_header, "device_id"))
+            .unwrap_or_else(|| random_device_id().to_string());
+        let verify_fp = crate::account::header_cookie_value(cookie_header, "s_v_web_id")
+            .filter(|v| v.starts_with("verify_"))
+            .unwrap_or_else(|| format!("verify_{}", random_hex(7)));
+        let ms_token =
+            crate::account::header_cookie_value(cookie_header, "msToken").unwrap_or_default();
         let mut cursor = "0".to_string();
         let mut items: Vec<RemoteMedia> = Vec::new();
         let mut seen: std::collections::HashSet<String> = Default::default();
@@ -752,6 +779,9 @@ impl NativeClient {
                 params.push(("needPinnedItemIds".into(), "true".into()));
                 params.push(("post_item_list_request_type".into(), "0".into()));
             }
+            if !ms_token.is_empty() {
+                params.push(("msToken".into(), ms_token.clone()));
+            }
             let resp = self
                 .http
                 .get(endpoint)
@@ -773,9 +803,20 @@ impl NativeClient {
             }
             let json: Value =
                 serde_json::from_slice(&body).context("TikTok list API returned non-JSON")?;
-            let status_code = json.get("statusCode").and_then(value_as_i64).unwrap_or(0);
+            let status_code = json
+                .get("statusCode")
+                .and_then(value_as_i64)
+                .or_else(|| json.get("status_code").and_then(value_as_i64))
+                .unwrap_or(0);
             if status_code != 0 {
-                let msg = json.get("statusMsg").and_then(Value::as_str).unwrap_or("");
+                if status_code == 8 {
+                    bail!("Сессия TikTok истекла. Войдите в аккаунт заново.");
+                }
+                let msg = json
+                    .get("statusMsg")
+                    .or_else(|| json.get("status_msg"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
                 bail!(
                     "TikTok отклонил запрос списка (код {status_code}{}). Войдите в аккаунт заново.",
                     if msg.is_empty() {
@@ -785,7 +826,11 @@ impl NativeClient {
                     }
                 );
             }
-            let Some(list) = json.get("itemList").and_then(Value::as_array) else {
+            let Some(list) = json
+                .get("itemList")
+                .or_else(|| json.get("item_list"))
+                .and_then(Value::as_array)
+            else {
                 if page == 0 {
                     if mode == "liked" {
                         bail!("Список понравившихся пуст или скрыт настройками приватности.");
@@ -958,11 +1003,11 @@ impl NativeClient {
     }
 }
 
-fn random_device_id() -> u64 {
+pub(crate) fn random_device_id() -> u64 {
     rand::random::<u64>() % 70_000_000_000_000_000 + 7_250_000_000_000_000_000
 }
 
-fn random_hex(bytes: usize) -> String {
+pub(crate) fn random_hex(bytes: usize) -> String {
     (0..bytes)
         .map(|_| format!("{:02x}", rand::random::<u8>()))
         .collect()

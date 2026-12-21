@@ -10,8 +10,12 @@
 use crate::paths::AppPaths;
 use anyhow::{Context, Result, anyhow, bail};
 use chromiumoxide::browser::{Browser, BrowserConfig};
+use chromiumoxide::cdp::browser_protocol::network::CookieParam;
+use chromiumoxide::cdp::browser_protocol::page::AddScriptToEvaluateOnNewDocumentParams;
+use chromiumoxide::page::Page;
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
@@ -101,14 +105,7 @@ impl TikTokAccount {
     /// Cookie header sent to tiktok.com web endpoints. Only cookies that are
     /// already stored in the managed session file are used; nothing is fetched.
     pub fn cookie_header(&self) -> String {
-        let mut seen = std::collections::HashSet::new();
-        let mut parts = Vec::new();
-        for c in &self.cookies {
-            if is_tiktok_domain(&c.domain) && !c.value.is_empty() && seen.insert(c.name.clone()) {
-                parts.push(format!("{}={}", c.name, c.value));
-            }
-        }
-        parts.join("; ")
+        cookie_header_for(&self.cookies)
     }
 
     /// Netscape cookies.txt consumed by yt-dlp's `--cookies` option.
@@ -142,6 +139,42 @@ impl TikTokAccount {
     }
 }
 
+/// True when a cookie domain applies to `host` following Netscape/RFC 6265
+/// rules (host-only cookies match exactly, domain cookies match subdomains).
+pub fn cookie_domain_matches(domain: &str, host: &str) -> bool {
+    let d = domain.trim_start_matches('.').to_ascii_lowercase();
+    let h = host.trim_start_matches('.').to_ascii_lowercase();
+    !d.is_empty() && (h == d || h.ends_with(&format!(".{d}")))
+}
+
+pub fn cookie_header_for(cookies: &[AccountCookie]) -> String {
+    let mut seen = std::collections::HashSet::new();
+    let mut parts = Vec::new();
+    for c in cookies {
+        // Only cookies the browser would actually send to www.tiktok.com.
+        if cookie_domain_matches(&c.domain, "www.tiktok.com")
+            && !c.value.is_empty()
+            && seen.insert(c.name.clone())
+        {
+            parts.push(format!("{}={}", c.name, c.value));
+        }
+    }
+    parts.join("; ")
+}
+
+/// Value of a single cookie in a `Cookie` header string.
+pub fn header_cookie_value(header: &str, name: &str) -> Option<String> {
+    for pair in header.split(';') {
+        let mut parts = pair.trim().splitn(2, '=');
+        let key = parts.next()?.trim();
+        let value = parts.next()?.trim();
+        if key == name && !value.is_empty() {
+            return Some(value.to_string());
+        }
+    }
+    None
+}
+
 /// Lightweight session snapshot handed to extractors and workers.
 #[derive(Debug, Clone)]
 pub struct AccountSession {
@@ -149,6 +182,7 @@ pub struct AccountSession {
     pub user_id: Option<String>,
     pub sec_uid: Option<String>,
     pub cookie_header: String,
+    pub cookies: Vec<AccountCookie>,
 }
 
 impl TikTokAccount {
@@ -158,6 +192,7 @@ impl TikTokAccount {
             user_id: self.user_id.clone(),
             sec_uid: self.sec_uid.clone(),
             cookie_header: self.cookie_header(),
+            cookies: self.cookies.clone(),
         }
     }
 }
@@ -275,13 +310,280 @@ pub fn find_chromium_binary() -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.is_file())
 }
 
+const STEALTH_SCRIPT: &str = r#"
+(() => {
+  try {
+    Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
+  } catch (e) {}
+  try {
+    if (!window.chrome) window.chrome = {};
+    if (!window.chrome.runtime) window.chrome.runtime = {};
+  } catch (e) {}
+  try {
+    Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
+  } catch (e) {}
+})();
+"#;
+
+fn launch_config(binary: &Path, profile_dir: &Path, visible: bool) -> Result<BrowserConfig> {
+    let mut builder = BrowserConfig::builder()
+        .chrome_executable(binary)
+        .disable_default_args()
+        .viewport(None)
+        .window_size(1280, 900)
+        .user_data_dir(profile_dir)
+        // Keep the flags Chromium needs for a normal, stable web session while
+        // deliberately omitting chromiumoxide's `--enable-automation` default.
+        .arg("--no-first-run")
+        .arg("--no-default-browser-check")
+        .arg("--disable-background-networking")
+        .arg("--disable-background-timer-throttling")
+        .arg("--disable-backgrounding-occluded-windows")
+        .arg("--disable-breakpad")
+        .arg("--disable-client-side-phishing-detection")
+        .arg("--disable-component-extensions-with-background-pages")
+        .arg("--disable-default-apps")
+        .arg("--disable-dev-shm-usage")
+        .arg("--disable-hang-monitor")
+        .arg("--disable-ipc-flooding-protection")
+        .arg("--disable-popup-blocking")
+        .arg("--disable-prompt-on-repost")
+        .arg("--disable-renderer-backgrounding")
+        .arg("--disable-sync")
+        .arg("--force-color-profile=srgb")
+        .arg("--metrics-recording-only")
+        .arg("--password-store=basic")
+        .arg("--use-mock-keychain")
+        .arg("--disable-blink-features=AutomationControlled")
+        .arg("--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,TranslateUI")
+        .arg("--lang=en-US");
+    if visible {
+        builder = builder.with_head();
+    } else {
+        builder = builder.new_headless_mode();
+    }
+    if cfg!(target_os = "linux") {
+        builder = builder.no_sandbox();
+    }
+    builder
+        .build()
+        .map_err(|e| anyhow!("Не удалось подготовить браузер: {e}"))
+}
+
+fn spawn_handler(mut handler: chromiumoxide::handler::Handler) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        while let Some(item) = handler.next().await {
+            if item.is_err() {
+                break;
+            }
+        }
+    })
+}
+
+fn is_auth_cookie_name(name: &str) -> bool {
+    matches!(
+        name,
+        "sessionid"
+            | "sessionid_ss"
+            | "sid_tt"
+            | "sid_guard"
+            | "uid_tt"
+            | "uid_tt_ss"
+            | "passport_csrf_token"
+            | "passport_csrf_token_default"
+    )
+}
+
+async fn install_stealth(page: &Page) -> Result<()> {
+    page.execute(AddScriptToEvaluateOnNewDocumentParams::new(STEALTH_SCRIPT))
+        .await
+        .context("cannot configure browser page")?;
+    Ok(())
+}
+
+struct BrowserCdp {
+    stream: async_tungstenite::WebSocketStream<async_tungstenite::tokio::ConnectStream>,
+    next_id: u64,
+}
+
+impl BrowserCdp {
+    async fn connect(port: u16, path: &str) -> Result<Self> {
+        let url = format!("ws://127.0.0.1:{port}{path}");
+        let (stream, _) = async_tungstenite::tokio::connect_async(&url)
+            .await
+            .with_context(|| format!("cannot connect to browser DevTools at {url}"))?;
+        Ok(Self { stream, next_id: 1 })
+    }
+
+    async fn call(&mut self, method: &str, params: Value) -> Result<Value> {
+        let id = self.next_id;
+        self.next_id += 1;
+        let request = serde_json::json!({ "id": id, "method": method, "params": params });
+        self.stream
+            .send(async_tungstenite::tungstenite::Message::Text(
+                request.to_string().into(),
+            ))
+            .await
+            .context("cannot send DevTools command")?;
+        loop {
+            let message = tokio::time::timeout(Duration::from_secs(10), self.stream.next())
+                .await
+                .context("DevTools command timed out")?
+                .ok_or_else(|| anyhow!("browser closed the DevTools connection"))?
+                .context("DevTools connection error")?;
+            let text = match message {
+                async_tungstenite::tungstenite::Message::Text(text) => text.to_string(),
+                async_tungstenite::tungstenite::Message::Close(_) => {
+                    bail!("browser closed the DevTools connection")
+                }
+                _ => continue,
+            };
+            let Ok(value) = serde_json::from_str::<Value>(&text) else {
+                continue;
+            };
+            if value.get("id").and_then(Value::as_u64) != Some(id) {
+                continue;
+            }
+            if let Some(error) = value.get("error") {
+                bail!("DevTools command {method} failed: {error}");
+            }
+            return Ok(value.get("result").cloned().unwrap_or(Value::Null));
+        }
+    }
+
+    async fn cookies(&mut self) -> Result<Vec<AccountCookie>> {
+        let result = self
+            .call("Storage.getCookies", serde_json::json!({}))
+            .await?;
+        let cookies = result
+            .get("cookies")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        Ok(cookies
+            .into_iter()
+            .filter_map(|c| {
+                let name = c.get("name")?.as_str()?.to_string();
+                let value = c.get("value")?.as_str()?.to_string();
+                let domain = c
+                    .get("domain")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                if !is_tiktok_domain(&domain) {
+                    return None;
+                }
+                Some(AccountCookie {
+                    name,
+                    value,
+                    domain,
+                    path: c
+                        .get("path")
+                        .and_then(Value::as_str)
+                        .unwrap_or("/")
+                        .to_string(),
+                    secure: c.get("secure").and_then(Value::as_bool).unwrap_or(true),
+                    http_only: c.get("httpOnly").and_then(Value::as_bool).unwrap_or(false),
+                    expires: c.get("expires").and_then(Value::as_f64).unwrap_or(-1.0),
+                })
+            })
+            .collect())
+    }
+
+    async fn prepare_login_profile(&mut self) -> Result<()> {
+        let result = self
+            .call("Storage.getCookies", serde_json::json!({}))
+            .await?;
+        let all = result
+            .get("cookies")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let has_auth = all.iter().any(|c| {
+            let name = c.get("name").and_then(Value::as_str).unwrap_or("");
+            let domain = c.get("domain").and_then(Value::as_str).unwrap_or("");
+            is_tiktok_domain(domain) && is_auth_cookie_name(name)
+        });
+        if !has_auth {
+            return Ok(());
+        }
+        // Remove only stale TikTok auth cookies; keep anonymous device-trust
+        // cookies (ttwid, msToken, ...) so the login window looks like a
+        // returning browser instead of a brand-new device.
+        let preserve: Vec<Value> = all
+            .iter()
+            .filter(|c| {
+                let name = c.get("name").and_then(Value::as_str).unwrap_or("");
+                let domain = c.get("domain").and_then(Value::as_str).unwrap_or("");
+                is_tiktok_domain(domain) && !is_auth_cookie_name(name)
+            })
+            .map(|c| {
+                let mut out = serde_json::json!({
+                    "name": c.get("name").cloned().unwrap_or(Value::Null),
+                    "value": c.get("value").cloned().unwrap_or(Value::Null),
+                    "domain": c.get("domain").cloned().unwrap_or(Value::Null),
+                    "path": c.get("path").cloned().unwrap_or(Value::Null),
+                    "secure": c.get("secure").cloned().unwrap_or(Value::Bool(true)),
+                    "httpOnly": c.get("httpOnly").cloned().unwrap_or(Value::Bool(false)),
+                });
+                if let Some(exp) = c.get("expires").and_then(Value::as_f64) {
+                    if exp > 0.0 {
+                        out["expires"] = serde_json::json!(exp);
+                    }
+                }
+                out
+            })
+            .collect();
+        let _ = self
+            .call("Storage.clearCookies", serde_json::json!({}))
+            .await;
+        if !preserve.is_empty() {
+            if let Err(err) = self
+                .call(
+                    "Storage.setCookies",
+                    serde_json::json!({ "cookies": preserve }),
+                )
+                .await
+            {
+                tracing::warn!("could not restore non-auth browser cookies: {err:#}");
+            }
+        }
+        Ok(())
+    }
+
+    async fn close(mut self, child: &mut tokio::process::Child) {
+        let _ = tokio::time::timeout(
+            Duration::from_secs(2),
+            self.call("Browser.close", serde_json::json!({})),
+        )
+        .await;
+        drop(self);
+        let _ = tokio::time::timeout(Duration::from_secs(3), child.wait()).await;
+        let _ = child.start_kill();
+    }
+}
+
+fn has_login_session(cookies: &[AccountCookie]) -> bool {
+    cookies.iter().any(|c| {
+        matches!(c.name.as_str(), "sessionid" | "sessionid_ss" | "sid_tt")
+            && !c.value.trim().is_empty()
+    })
+}
+
 /// Open a visible browser window on TikTok's login page, wait until the user
 /// has signed in and the browser holds a valid session, then return TikTok
 /// cookies. The browser window closes automatically on success or cancel.
+///
+/// The browser is launched as a normal Chrome window. We deliberately do not
+/// attach to the page over the DevTools protocol (chromiumoxide's handler
+/// enables Runtime/Page domains, which anti-bot scripts can detect and which
+/// makes TikTok reject email confirmation codes). Only browser-level cookie
+/// access is used, over a minimal DevTools connection.
 pub async fn browser_login(
     paths: &AppPaths,
     cancel: CancellationToken,
 ) -> Result<Vec<AccountCookie>> {
+    use tokio::process::Command;
     let binary = find_chromium_binary().ok_or_else(|| {
         anyhow!(
             "Не найден Chrome, Chromium, Microsoft Edge или Brave. Установите один из браузеров или укажите cookies.txt в настройках."
@@ -293,129 +595,108 @@ pub async fn browser_login(
             paths.browser_profile_dir.display()
         )
     })?;
+    let port_file = paths.browser_profile_dir.join("DevToolsActivePort");
+    let _ = std::fs::remove_file(&port_file);
 
-    let mut builder = BrowserConfig::builder()
-        .chrome_executable(&binary)
-        .with_head()
-        .disable_default_args()
-        .window_size(1180, 860)
-        .user_data_dir(&paths.browser_profile_dir)
-        .arg("--no-first-run")
-        .arg("--no-default-browser-check")
-        .arg("--disable-background-networking")
-        .arg("--disable-blink-features=AutomationControlled")
-        .arg("--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable")
-        .arg("--disable-popup-blocking")
-        .arg("--lang=en-US");
+    let mut cmd = Command::new(&binary);
+    cmd.arg(format!(
+        "--user-data-dir={}",
+        paths.browser_profile_dir.display()
+    ))
+    .arg("--remote-debugging-port=0")
+    .arg("--no-first-run")
+    .arg("--no-default-browser-check")
+    .arg("--disable-background-networking")
+    .arg("--disable-features=TranslateUI")
+    .arg("--use-mock-keychain")
+    .arg("--lang=en-US");
     if cfg!(target_os = "linux") {
-        builder = builder.no_sandbox();
+        cmd.arg("--no-sandbox");
     }
-    let config = builder
-        .build()
-        .map_err(|e| anyhow!("Не удалось подготовить браузер: {e}"))?;
-    let (mut browser, mut handler) = Browser::launch(config).await.map_err(|e| {
+    cmd.arg("https://www.tiktok.com/login")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    let mut child = cmd.spawn().map_err(|e| {
         anyhow!(
             "Не удалось запустить браузер входа ({}): {e}",
             binary.display()
         )
     })?;
-    let handler_task = tokio::spawn(async move {
-        while let Some(item) = handler.next().await {
-            if item.is_err() {
-                break;
+
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+    let (port, ws_path) = loop {
+        if let Ok(text) = std::fs::read_to_string(&port_file) {
+            let mut lines = text.lines();
+            if let (Some(port), Some(path)) = (lines.next(), lines.next()) {
+                if let Ok(port) = port.trim().parse::<u16>() {
+                    if !path.trim().is_empty() {
+                        break (port, path.trim().to_string());
+                    }
+                }
             }
         }
-    });
+        if tokio::time::Instant::now() > deadline {
+            let _ = child.kill().await;
+            bail!("Не удалось запустить браузер входа. Попробуйте ещё раз.");
+        }
+        if let Ok(Some(_)) = child.try_wait() {
+            bail!("Браузер входа закрылся до открытия страницы TikTok.");
+        }
+        tokio::time::sleep(Duration::from_millis(150)).await;
+    };
 
-    // The login profile is persistent so TikTok keeps device trust between
-    // attempts, but stale session cookies from an earlier/expired login must
-    // not be mistaken for a fresh sign-in (that would close the window before
-    // the user can type anything). Clear old cookies before opening the page.
-    if let Err(err) = browser.clear_cookies().await {
-        tracing::warn!("could not clear old browser cookies before login: {err:#}");
+    let mut cdp = match BrowserCdp::connect(port, &ws_path).await {
+        Ok(cdp) => cdp,
+        Err(err) => {
+            let _ = child.kill().await;
+            return Err(err);
+        }
+    };
+    if let Err(err) = cdp.prepare_login_profile().await {
+        tracing::warn!("could not prepare browser login profile: {err:#}");
     }
-
-    let page = browser
-        .new_page("https://www.tiktok.com/login")
-        .await
-        .context("Не удалось открыть страницу входа TikTok")?;
-    let _ = page.activate().await;
 
     let mut closed_by_user = false;
     let mut cookies_out: Option<Vec<AccountCookie>> = None;
     loop {
         tokio::select! {
             _ = cancel.cancelled() => {
-                let _ = browser.close().await;
-                handler_task.abort();
+                cdp.close(&mut child).await;
                 bail!("Вход отменён");
             }
             _ = tokio::time::sleep(Duration::from_millis(950)) => {}
         }
-        let cookies = match browser.get_cookies().await {
+        if let Ok(Some(_)) = child.try_wait() {
+            closed_by_user = true;
+            break;
+        }
+        let cookies = match cdp.cookies().await {
             Ok(c) => c,
             Err(_) => {
                 closed_by_user = true;
                 break;
             }
         };
-        let mapped: Vec<AccountCookie> = cookies
-            .into_iter()
-            .filter(|c| is_tiktok_domain(&c.domain))
-            .map(|c| AccountCookie {
-                name: c.name,
-                value: c.value,
-                domain: c.domain,
-                path: c.path,
-                secure: c.secure,
-                http_only: c.http_only,
-                expires: c.expires,
-            })
-            .collect();
-        let has_session = mapped.iter().any(|c| {
-            matches!(c.name.as_str(), "sessionid" | "sessionid_ss" | "sid_tt")
-                && !c.value.trim().is_empty()
-        });
-        if has_session {
-            // Give the login flow a moment to finish writing sibling cookies (sessionid_ss, tt_chain_token, ...).
-            tokio::time::sleep(Duration::from_millis(1600)).await;
-            if let Ok(late) = browser.get_cookies().await {
-                let mut merged = mapped;
-                for c in late {
-                    if !is_tiktok_domain(&c.domain) {
-                        continue;
-                    }
-                    if let Some(existing) = merged
-                        .iter_mut()
-                        .find(|x| x.name == c.name && x.domain == c.domain)
-                    {
-                        existing.value = c.value;
-                        existing.expires = c.expires;
-                    } else {
-                        merged.push(AccountCookie {
-                            name: c.name,
-                            value: c.value,
-                            domain: c.domain,
-                            path: c.path,
-                            secure: c.secure,
-                            http_only: c.http_only,
-                            expires: c.expires,
-                        });
-                    }
-                }
-                cookies_out = Some(merged);
+        if has_login_session(&cookies) {
+            // Give the login flow a moment to finish writing sibling cookies
+            // (sessionid_ss, tt_chain_token, ...).
+            tokio::time::sleep(Duration::from_millis(1800)).await;
+            if let Ok(late) = cdp.cookies().await {
+                cookies_out = Some(late);
             } else {
-                cookies_out = Some(mapped);
+                cookies_out = Some(cookies);
             }
             break;
         }
     }
 
-    let _ = browser.close().await;
-    handler_task.abort();
+    cdp.close(&mut child).await;
 
     if let Some(cookies) = cookies_out {
-        return Ok(cookies);
+        if has_login_session(&cookies) {
+            return Ok(cookies);
+        }
     }
     if closed_by_user {
         bail!(
@@ -423,6 +704,273 @@ pub async fn browser_login(
         );
     }
     bail!("Не удалось получить cookies входа. Попробуйте ещё раз.");
+}
+
+/// Extract liked/saved videos through a short-lived headless Chromium session.
+/// Running the API calls inside tiktok.com's own page context lets TikTok's
+/// client scripts attach the signed anti-bot parameters (`X-Gnarly`,
+/// `X-Dynosaur`, `msToken`, ...) that a plain HTTP client lacks.
+pub async fn browser_collection_items(
+    paths: &AppPaths,
+    cookies: &[AccountCookie],
+    username: &str,
+    sec_uid: &str,
+    mode: &str,
+    limit: Option<usize>,
+) -> Result<(Vec<Value>, bool)> {
+    let binary = find_chromium_binary().ok_or_else(|| {
+        anyhow!(
+            "Не найден Chrome, Chromium, Microsoft Edge или Brave. Установите один из браузеров."
+        )
+    })?;
+    std::fs::create_dir_all(&paths.temp_dir)
+        .with_context(|| format!("cannot create {}", paths.temp_dir.display()))?;
+    let profile_dir = paths.temp_dir.join(format!(
+        "collection-browser-{}-{}",
+        std::process::id(),
+        crate::extract::native::random_hex(4)
+    ));
+    let _ = std::fs::remove_dir_all(&profile_dir);
+    std::fs::create_dir_all(&profile_dir)
+        .with_context(|| format!("cannot create {}", profile_dir.display()))?;
+
+    let result = async {
+        let config = launch_config(&binary, &profile_dir, false)?;
+        let (mut browser, handler) = Browser::launch(config).await.map_err(|e| {
+            anyhow!(
+                "Не удалось запустить браузер ({}): {e}",
+                binary.display()
+            )
+        })?;
+        let handler_task = spawn_handler(handler);
+
+        let outcome = async {
+            let page = browser
+                .new_page("about:blank")
+                .await
+                .context("Не удалось создать страницу браузера")?;
+            let _ = install_stealth(&page).await;
+
+            // Match the real browser UA (hide "HeadlessChrome") for requests.
+            if let Ok(ua) = page.evaluate("navigator.userAgent").await {
+                if let Ok(ua) = ua.into_value::<String>() {
+                    let real_ua = ua.replace("HeadlessChrome/", "Chrome/");
+                    let params =
+                        chromiumoxide::cdp::browser_protocol::network::SetUserAgentOverrideParams::builder()
+                            .user_agent(real_ua)
+                            .build();
+                    if let Ok(params) = params {
+                        let _ = page.execute(params).await;
+                    }
+                }
+            }
+
+            let cookie_params: Vec<CookieParam> = cookies
+                .iter()
+                .filter(|c| {
+                    is_tiktok_domain(&c.domain)
+                        && !c.value.is_empty()
+                        && (c.expires <= 0.0
+                            || c.expires > chrono::Utc::now().timestamp() as f64)
+                })
+                .filter_map(|c| {
+                    let mut b = CookieParam::builder()
+                        .name(c.name.clone())
+                        .value(c.value.clone())
+                        .domain(c.domain.clone())
+                        .path(if c.path.is_empty() {
+                            "/".to_string()
+                        } else {
+                            c.path.clone()
+                        })
+                        .secure(c.secure)
+                        .http_only(c.http_only);
+                    if c.expires > 0.0 {
+                        b = b.expires(chromiumoxide::cdp::browser_protocol::network::TimeSinceEpoch::new(c.expires));
+                    }
+                    b.build().ok()
+                })
+                .collect();
+            if !cookie_params.is_empty() {
+                let _ = page.set_cookies(cookie_params).await;
+            }
+
+            let page_url = if mode == "liked" {
+                format!("https://www.tiktok.com/@{username}/liked")
+            } else {
+                "https://www.tiktok.com/favorites".to_string()
+            };
+            let _ = tokio::time::timeout(Duration::from_secs(25), page.goto(&page_url)).await;
+            tokio::time::sleep(Duration::from_millis(2200)).await;
+
+            let header = cookie_header_for(cookies);
+            let device_id = header_cookie_value(&header, "tt_device_id")
+                .or_else(|| header_cookie_value(&header, "device_id"))
+                .unwrap_or_else(|| crate::extract::native::random_device_id().to_string());
+            let verify_fp = header_cookie_value(&header, "s_v_web_id")
+                .filter(|v| v.starts_with("verify_"))
+                .unwrap_or_else(|| format!("verify_{}", crate::extract::native::random_hex(7)));
+            let ms_token = header_cookie_value(&header, "msToken").unwrap_or_default();
+            let endpoint = if mode == "liked" {
+                "https://www.tiktok.com/api/favorite/item_list/"
+            } else {
+                "https://www.tiktok.com/api/user/collect/item_list/"
+            };
+
+            let mut cursor = "0".to_string();
+            let mut items: Vec<Value> = Vec::new();
+            let mut complete = true;
+            for page_idx in 0..600usize {
+                if let Some(l) = limit {
+                    if items.len() >= l {
+                        complete = false;
+                        break;
+                    }
+                }
+                let mut url = url::Url::parse(endpoint).context("invalid TikTok endpoint")?;
+                {
+                    let mut qp = url.query_pairs_mut();
+                    qp.append_pair("aid", "1988")
+                        .append_pair("app_language", "en")
+                        .append_pair("app_name", "tiktok_web")
+                        .append_pair("browser_language", "en-US")
+                        .append_pair("browser_name", "Mozilla")
+                        .append_pair("browser_online", "true")
+                        .append_pair("browser_platform", "Win32")
+                        .append_pair("browser_version", "5.0 (Windows)")
+                        .append_pair("channel", "tiktok_web")
+                        .append_pair("cookie_enabled", "true")
+                        .append_pair("count", "30")
+                        .append_pair("cursor", &cursor)
+                        .append_pair("coverFormat", "2")
+                        .append_pair("device_id", &device_id)
+                        .append_pair("device_platform", "web_pc")
+                        .append_pair("focus_state", "true")
+                        .append_pair("from_page", "user")
+                        .append_pair("history_len", "4")
+                        .append_pair("is_fullscreen", "false")
+                        .append_pair("is_page_visible", "true")
+                        .append_pair("language", "en")
+                        .append_pair("os", "windows")
+                        .append_pair("priority_region", "US")
+                        .append_pair("referer", "")
+                        .append_pair("region", "US")
+                        .append_pair("root_referer", "https://www.tiktok.com/")
+                        .append_pair("screen_height", "1080")
+                        .append_pair("screen_width", "1920")
+                        .append_pair("tz_name", "UTC")
+                        .append_pair("verifyFp", &verify_fp)
+                        .append_pair("webcast_language", "en")
+                        .append_pair("secUid", sec_uid);
+                    if mode != "liked" {
+                        qp.append_pair("needPinnedItemIds", "true")
+                            .append_pair("post_item_list_request_type", "0");
+                    }
+                    if !ms_token.is_empty() {
+                        qp.append_pair("msToken", &ms_token);
+                    }
+                }
+                let js = format!(
+                    r#"(async () => {{
+                        try {{
+                            const r = await fetch({url}, {{ credentials: 'include', headers: {{ 'accept': 'application/json, text/plain, */*' }} }});
+                            const t = await r.text();
+                            return JSON.stringify({{ status: r.status, body: t }});
+                        }} catch (e) {{
+                            return JSON.stringify({{ status: 0, body: String(e) }});
+                        }}
+                    }})()"#,
+                    url = serde_json::to_string(url.as_str())?
+                );
+                let raw = page
+                    .evaluate(js)
+                    .await
+                    .context("TikTok collection request failed")?;
+                let wrapper = raw
+                    .into_value::<String>()
+                    .context("unexpected TikTok collection response")?;
+                let wrapper: Value = serde_json::from_str(&wrapper)
+                    .context("invalid TikTok collection wrapper")?;
+                let status = wrapper.get("status").and_then(Value::as_u64).unwrap_or(0);
+                let body = wrapper.get("body").and_then(Value::as_str).unwrap_or("");
+                if status != 200 {
+                    bail!("TikTok list API returned HTTP {status}");
+                }
+                if body.trim().is_empty() {
+                    bail!(
+                        "TikTok вернул пустой ответ. Войдите в аккаунт заново или попробуйте позже."
+                    );
+                }
+                let json: Value =
+                    serde_json::from_str(body).context("TikTok list API returned non-JSON")?;
+                let status_code = json
+                    .get("statusCode")
+                    .and_then(Value::as_i64)
+                    .or_else(|| json.get("status_code").and_then(Value::as_i64))
+                    .unwrap_or(0);
+                if status_code != 0 {
+                    if status_code == 8 {
+                        bail!("Сессия TikTok истекла. Войдите в аккаунт заново.");
+                    }
+                    let msg = json
+                        .get("statusMsg")
+                        .or_else(|| json.get("status_msg"))
+                        .and_then(Value::as_str)
+                        .unwrap_or("");
+                    bail!(
+                        "TikTok отклонил запрос списка (код {status_code}{}). Войдите в аккаунт заново.",
+                        if msg.is_empty() {
+                            String::new()
+                        } else {
+                            format!(": {msg}")
+                        }
+                    );
+                }
+                let list = json
+                    .get("itemList")
+                    .or_else(|| json.get("item_list"))
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                if list.is_empty() {
+                    break;
+                }
+                items.extend(list);
+                if let Some(l) = limit {
+                    if items.len() >= l {
+                        complete = false;
+                        break;
+                    }
+                }
+                let has_more = json
+                    .get("hasMore")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                let next_cursor = json
+                    .get("cursor")
+                    .and_then(crate::extract::native::value_as_str)
+                    .unwrap_or_default();
+                if !has_more || next_cursor.is_empty() || next_cursor == cursor {
+                    complete = true;
+                    break;
+                }
+                cursor = next_cursor;
+                if page_idx % 4 == 3 {
+                    tokio::time::sleep(Duration::from_millis(180)).await;
+                }
+            }
+            Ok::<_, anyhow::Error>((items, complete))
+        }
+        .await;
+
+        let _ = browser.close().await;
+        handler_task.abort();
+        outcome
+    }
+    .await;
+
+    let _ = std::fs::remove_dir_all(&profile_dir);
+    result
 }
 
 #[cfg(test)]
@@ -479,6 +1027,34 @@ mod tests {
         assert!(!is_tiktok_domain(".nottiktok.com"));
         assert!(!is_tiktok_domain("tiktok.com.evil.example"));
         assert!(!is_tiktok_domain(""));
+    }
+
+    #[test]
+    fn cookie_header_only_includes_cookies_for_www_tiktok_com() {
+        assert!(cookie_domain_matches(".tiktok.com", "www.tiktok.com"));
+        assert!(cookie_domain_matches("www.tiktok.com", "www.tiktok.com"));
+        assert!(cookie_domain_matches(".www.tiktok.com", "www.tiktok.com"));
+        assert!(!cookie_domain_matches("m.tiktok.com", "www.tiktok.com"));
+        assert!(!cookie_domain_matches("login.tiktok.com", "www.tiktok.com"));
+
+        let account = TikTokAccount {
+            username: "demo".into(),
+            cookies: vec![
+                cookie("sessionid", "mobile", ".m.tiktok.com"),
+                cookie("sessionid", "web", ".tiktok.com"),
+                cookie("s_v_web_id", "verify_abc", ".tiktok.com"),
+            ],
+            ..Default::default()
+        };
+        assert_eq!(
+            account.cookie_header(),
+            "sessionid=web; s_v_web_id=verify_abc"
+        );
+        assert_eq!(
+            header_cookie_value(&account.cookie_header(), "s_v_web_id").as_deref(),
+            Some("verify_abc")
+        );
+        assert_eq!(header_cookie_value("a=1; b=2", "missing"), None);
     }
 
     #[test]

@@ -4232,6 +4232,7 @@ name = "tokload-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-tungstenite",
  "chromiumoxide",
  "chrono",
  "csv",

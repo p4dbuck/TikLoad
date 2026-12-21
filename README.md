@@ -139,10 +139,10 @@ TikLoad/
 ## TikTok account: sign-in, liked and saved videos
 
 1. Open **Account**, enter your TikTok handle (`@name` or a profile URL), and click **Sign in to TikTok**.
-2. TikLoad launches an installed Chromium-based browser with a dedicated persistent profile (`browser-profile/`), clears stale TikTok cookies from earlier attempts, and opens TikTok's login page. Sign in normally, including captcha or 2FA if prompted. The window closes automatically once fresh TikTok session cookies appear.
+2. TikLoad launches an installed Chromium-based browser as a normal window (without attaching automation/DevTools domains to the page) with a dedicated persistent profile (`browser-profile/`), clears only stale TikTok login cookies from earlier attempts (keeping anonymous device-trust cookies), and opens TikTok's login page. Sign in normally, including captcha, QR or 2FA if prompted. The window closes automatically once fresh TikTok session cookies appear.
 3. TikLoad reads TikTok cookies over the DevTools protocol, stores them privately in `tiktok-account.json`, and writes a Netscape-format `tiktok-account-cookies.txt` for `yt-dlp`. Profile fields (real handle, `secUid`, user ID, nickname, avatar) are filled from TikTok's account-info endpoint and the public profile page on a best-effort basis; a blocked metadata lookup never discards a valid session.
-4. The **Liked** and **Saved** cards create pinned subscriptions (`Liked` uses `/api/favorite/item_list/`; `Saved` uses `/api/user/collect/item_list/`) and queue their videos through the normal sync/download pipeline. Downloads use `yt-dlp` with the managed account cookies.
-5. **Check session** verifies the session against TikTok's account endpoint and refreshes the stored user ID. **Sign out** deletes the local account JSON and managed cookies file; downloaded videos and subscriptions remain.
+4. The **Liked** and **Saved** cards create pinned subscriptions (`Liked` uses `/api/favorite/item_list/`; `Saved` uses `/api/user/collect/item_list/`) and queue their videos through the normal sync/download pipeline. If TikTok rejects the direct API request, TikLoad retries the request inside a short-lived headless Chromium page with the stored session cookies so TikTok's own scripts can attach signed anti-bot parameters. Downloads use `yt-dlp` with the managed account cookies.
+5. **Check session** verifies the session against TikTok's account endpoint and refreshes the stored profile fields and user ID. **Sign out** deletes the local account JSON and managed cookies file; downloaded videos and subscriptions remain.
 
 Cookie precedence for `yt-dlp`: explicit `cookies.txt` from Settings → managed account session → browser cookies selected in Settings.
 

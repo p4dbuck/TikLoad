@@ -179,8 +179,7 @@ impl Extractor {
                     anyhow!("Не удалось определить профиль @{username} для списка понравившихся.")
                 })?;
                 let limit = if incremental { Some(60) } else { None };
-                self.native
-                    .fetch_liked(&username, &sec_uid, &session.cookie_header, limit)
+                self.fetch_account_collection("liked", &username, &sec_uid, session, limit)
                     .await
             }
             SubscriptionKind::Favorites => {
@@ -197,8 +196,7 @@ impl Extractor {
                     anyhow!("Не удалось определить профиль @{username} для сохранённых видео.")
                 })?;
                 let limit = if incremental { Some(60) } else { None };
-                self.native
-                    .fetch_saved(&username, &sec_uid, &session.cookie_header, limit)
+                self.fetch_account_collection("saved", &username, &sec_uid, session, limit)
                     .await
             }
             SubscriptionKind::Trending => {
@@ -220,6 +218,97 @@ fn clean_handle(raw: &str) -> Option<String> {
 }
 
 impl Extractor {
+    /// Fetch liked/saved videos. The direct HTTP endpoint is tried first; if
+    /// TikTok rejects it (missing signed anti-bot parameters, expired transfer
+    /// token, etc.) retry inside a real Chromium page using the stored session
+    /// cookies, where TikTok's own scripts add the required signatures.
+    async fn fetch_account_collection(
+        &self,
+        mode: &str,
+        username: &str,
+        sec_uid: &str,
+        session: &AccountSession,
+        limit: Option<usize>,
+    ) -> Result<ExtractionResult> {
+        let native_result = if mode == "liked" {
+            self.native
+                .fetch_liked(username, sec_uid, &session.cookie_header, limit)
+                .await
+        } else {
+            self.native
+                .fetch_saved(username, sec_uid, &session.cookie_header, limit)
+                .await
+        };
+        let native_err = match native_result {
+            Ok(result) if !result.items.is_empty() => return Ok(result),
+            Ok(_) => None,
+            Err(err) => Some(err),
+        };
+        if let Some(err) = &native_err {
+            tracing::warn!(
+                "native TikTok {} collection failed for @{username}: {err:#}; retrying in Chromium",
+                if mode == "liked" { "liked" } else { "saved" }
+            );
+        }
+        let (raw_items, complete) = crate::account::browser_collection_items(
+            &self.paths,
+            &session.cookies,
+            username,
+            sec_uid,
+            mode,
+            limit,
+        )
+        .await
+        .map_err(|browser_err| {
+            if let Some(native) = native_err {
+                anyhow!("{browser_err:#} (нативный запрос: {native:#})")
+            } else {
+                browser_err
+            }
+        })?;
+        let mut seen = std::collections::HashSet::new();
+        let mut items = Vec::new();
+        for raw in &raw_items {
+            if let Some(remote) = crate::extract::native::parse_web_item(raw, username) {
+                if seen.insert(remote.platform_id.clone()) {
+                    items.push(remote);
+                    if let Some(l) = limit {
+                        if items.len() >= l {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if items.is_empty() {
+            if mode == "liked" {
+                bail!("В понравившихся нет видео или список скрыт настройками приватности.");
+            }
+            bail!("Сохранённых видео нет или TikTok не отдал список.");
+        }
+        let first = &items[0];
+        Ok(ExtractionResult {
+            profile: RemoteProfile {
+                title: first
+                    .author_nickname
+                    .clone()
+                    .or_else(|| Some(username.to_string())),
+                avatar_url: first.author_avatar.clone(),
+                external_id: Some(sec_uid.to_string()),
+                nickname: first.author_nickname.clone(),
+                bio: None,
+            },
+            items,
+            complete,
+            provider: if mode == "liked" {
+                "tiktok-liked-browser".into()
+            } else {
+                "tiktok-saved-browser".into()
+            },
+            warnings: Vec::new(),
+        })
+    }
+
     /// secUid for `username`: the logged-in account's cached value when it
     /// matches, otherwise resolved from the public profile page.
     async fn sec_uid_for(&self, username: &str, session: &AccountSession) -> Option<String> {

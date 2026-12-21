@@ -409,12 +409,40 @@ impl Engine {
         };
         let settings = self.settings();
         let native = crate::extract::native::NativeClient::new(settings.proxy.as_deref())?;
-        match native.fetch_account_user_id(&header).await? {
-            Some(uid) => {
+        match native.fetch_account_info(&header).await? {
+            Some(info) => {
                 let mut guard = self.account.write();
                 if let Some(acc) = guard.as_mut() {
-                    if acc.user_id.as_deref() != Some(uid.as_str()) {
-                        acc.user_id = Some(uid);
+                    let mut changed = false;
+                    if let Some(uid) = info.user_id {
+                        if acc.user_id.as_deref() != Some(uid.as_str()) {
+                            acc.user_id = Some(uid);
+                            changed = true;
+                        }
+                    }
+                    if info.sec_uid.is_some() && acc.sec_uid != info.sec_uid {
+                        acc.sec_uid = info.sec_uid;
+                        changed = true;
+                    }
+                    if info.nickname.is_some() && acc.nickname != info.nickname {
+                        acc.nickname = info.nickname;
+                        changed = true;
+                    }
+                    if info.avatar_url.is_some() && acc.avatar_url != info.avatar_url {
+                        acc.avatar_url = info.avatar_url;
+                        changed = true;
+                    }
+                    if let Some(real) = info
+                        .username
+                        .as_deref()
+                        .and_then(account::normalize_username)
+                    {
+                        if !acc.username.eq_ignore_ascii_case(&real) {
+                            acc.username = real;
+                            changed = true;
+                        }
+                    }
+                    if changed {
                         if let Some(account) = guard.as_ref() {
                             let _ = account::store_account(&self.paths, account);
                         }

@@ -28,6 +28,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 directories = "6.0"
 parking_lot = "0.12"
 chromiumoxide = "0.9"
+async-tungstenite = { version = "0.32", features = ["tokio-runtime"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Globalization"] }
